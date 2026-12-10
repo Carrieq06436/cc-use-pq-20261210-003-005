@@ -59,6 +59,14 @@ function get(ledger, path, query) {
       const number = editionNumber(query.get('number'));
       return ledger.visit(number, query.get('locale') ?? 'zh');
     }
+    case '/api/guide': {
+      const number = editionNumber(query.get('number'));
+      return ledger.guide(number, query.get('locale') ?? 'zh');
+    }
+    case '/api/tactile': {
+      const number = editionNumber(query.get('number'));
+      return ledger.tactile(number, query.get('id') ?? '', query.get('locale') ?? 'zh');
+    }
     case '/api/difference': {
       const before = editionNumber(query.get('before'));
       const after = editionNumber(query.get('after'));
@@ -98,9 +106,10 @@ async function api(ledger, request, response, url) {
 
 async function asset(request, response, url, directory) {
   requireValue(request.method === 'GET', 'method', '请求方法不受支持', 405);
-  const file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
-  requireValue(file === 'station.css' || file === 'index.html' || /^chunks\/[\w-]+\.js$/.test(file),
-    'path', '页面不存在', 404);
+  let file = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
+  if (url.pathname === '/guide' || url.pathname === '/guide.html') file = 'guide.html';
+  requireValue(file === 'station.css' || file === 'index.html' || file === 'guide.html' ||
+    /^chunks\/[\w-]+\.js$/.test(file), 'path', '页面不存在', 404);
   const bytes = await readFile(resolve(directory, file)).catch(error => {
     if (error.code === 'ENOENT') throw new Problem('path', '资源不存在，请先构建工作台', 404);
     throw error;

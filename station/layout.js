@@ -1,4 +1,5 @@
 import { button, heading, label, node, options, problems } from './ui.js';
+import { renderAccessPanel } from './access-panel.js';
 
 function contains(box, x, y) {
   return x >= box.x && y >= box.y && x < box.x + box.w && y < box.y + box.h;
@@ -124,5 +125,6 @@ export async function render({ read, write, query, report, refresh }) {
     settings, node('div', { class: 'columns', 'data-revision': draft.revision },
       node('section', { class: 'frame' }, node('h2', {}, draft.title), wall(catalog.hall, draft.pieces),
         node('p', { class: 'muted' }, '浅蓝为近窗格，灰色为预留通道与设备位。'), cards(draft.pieces, change)),
-      node('section', {}, node('div', { class: 'frame' }, choose), placeForm(selected, catalog, draft, change, suggest)))];
+      node('section', {}, node('div', { class: 'frame' }, choose), placeForm(selected, catalog, draft, change, suggest))),
+    renderAccessPanel({ draft, catalog, change })];
 }

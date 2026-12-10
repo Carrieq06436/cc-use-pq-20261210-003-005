@@ -2,30 +2,14 @@ import { fabric, languages } from '../weave/catalog.js';
 import { contrast, exposure, lamps } from '../weave/light.js';
 import { footprint, roomIssues, touchesWindow, walkingOrder } from './space.js';
 import { signage } from './labels.js';
+import { Problem, requireValue, text } from './errors.js';
+import { computeRoute, normalizeAccess, validateAccessConfig, validateTactilePoint } from './access.js';
 
-export class Problem extends Error {
-  constructor(code, message, status = 400, details) {
-    super(message);
-    this.code = code;
-    this.status = status;
-    this.details = details;
-  }
-}
-
-export function requireValue(condition, code, message, status, details) {
-  if (!condition) throw new Problem(code, message, status, details);
-}
+export { Problem, requireValue, text } from './errors.js';
 
 function object(input) {
   requireValue(input && typeof input === 'object' && !Array.isArray(input), 'object', '需要提交对象');
   return input;
-}
-
-export function text(input, limit, name) {
-  requireValue(typeof input === 'string' && input.trim().length && input.length <= limit,
-    'text', name + '为空或太长');
-  requireValue(!/[\u0000-\u001f\u007f]/u.test(input), 'text', name + '包含控制字符');
-  return input.trim().normalize('NFC');
 }
 
 export function locales(input) {
@@ -55,6 +39,7 @@ export function validatePlace(input) {
 }
 
 export function inspect(draft) {
+  const access = normalizeAccess(draft.access);
   const items = draft.pieces.map(place => {
     const motif = fabric(place.id);
     const sign = signage(motif, place.labels, draft.locales, place.angle === 90 ? motif.height : motif.width);
@@ -74,9 +59,13 @@ export function inspect(draft) {
     }
     return { ...item, issues };
   });
+  const ordered = walkingOrder(checks);
+  const route = computeRoute(access, ordered);
   return {
     ...draft,
-    pieces: walkingOrder(checks),
+    access,
+    pieces: ordered,
+    route,
     canPublish: checks.length > 0 && checks.every(row => !row.issues.length),
   };
 }
@@ -97,11 +86,29 @@ export function edit(draft, action) {
       return { ...draft, locales: locales(action.locales) };
     case 'rename':
       return { ...draft, title: text(action.title, 55, '展览名称') };
+    case 'access': {
+      const current = normalizeAccess(draft.access);
+      const next = validateAccessConfig(action.access, current.tactile);
+      return { ...draft, access: { ...next, tactile: current.tactile } };
+    }
+    case 'tactile-upsert': {
+      const current = normalizeAccess(draft.access);
+      const point = validateTactilePoint(action.point);
+      const tactile = current.tactile.some(row => row.id === point.id) ?
+        current.tactile.map(row => row.id === point.id ? point : row) :
+        [...current.tactile, point];
+      return { ...draft, access: { ...current, tactile } };
+    }
+    case 'tactile-remove': {
+      const current = normalizeAccess(draft.access);
+      requireValue(current.tactile.some(row => row.id === action.id), 'tactile', '触觉点尚未登记', 404);
+      return { ...draft, access: { ...current, tactile: current.tactile.filter(row => row.id !== action.id) } };
+    }
     default:
       throw new Problem('action', '未知布置操作');
   }
 }
 
 export function initialDraft() {
-  return { title: '织纹与光', revision: 0, locales: ['zh', 'en'], pieces: [] };
+  return { title: '织纹与光', revision: 0, locales: ['zh', 'en'], pieces: [], access: normalizeAccess(null) };
 }

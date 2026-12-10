@@ -6,6 +6,7 @@ const areas = {
   editions: () => import('./shelf.js'),
   visit: () => import('./visit.js'),
   difference: () => import('./difference.js'),
+  guide: () => import('./guide.js'),
 };
 const main = document.querySelector('#main');
 const status = document.querySelector('#status');
@@ -72,6 +73,7 @@ document.addEventListener('click', event => {
   const link = event.target.closest('a[href]');
   if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey ||
       event.altKey || link.origin !== location.origin || link.target || link.hash || event.button !== 0) return;
+  if (link.hasAttribute('data-guide-link') || link.pathname === '/guide.html' || link.pathname === '/guide') return;
   event.preventDefault();
   activate(link.href, true);
 });

@@ -50,6 +50,9 @@ export async function render({ read, query }) {
       node('a', { href: '/?view=visit&number=' + entry.number + '&locale=' + locale,
         lang: locale, 'aria-current': entry.locale === locale ? 'page' : null },
       locale === 'en' ? 'English' : '简体中文'))),
+    node('p', { class: 'line' }, node('a',
+      { href: '/guide.html?number=' + entry.number + '&locale=' + entry.locale, 'data-guide-link': '' },
+      entry.locale === 'en' ? 'Open tactile route guide' : '打开触觉路线导览')),
     floorMap(entry, text),
     node('div', { class: 'display' }, entry.pieces.map(item => artifact(item, text))),
     node('p', { class: 'digest', 'data-digest': entry.digest }, entry.digest))];

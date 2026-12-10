@@ -24,7 +24,7 @@ export function freezeEdition(draft, number, publishedAt) {
     image: imageFor(fabric(item.id), item.quality),
   }));
   const body = { number, revision: draft.revision, publishedAt, title: draft.title,
-    locales: draft.locales, hall, pieces };
+    locales: draft.locales, hall, access: checked.access, route: checked.route, pieces };
   return { ...body, digest: checksum(body) };
 }
 
@@ -38,9 +38,11 @@ export function certify(snapshot) {
 export function publicEdition(snapshot, locale) {
   certify(snapshot);
   requireValue(snapshot.locales.includes(locale), 'locale', '这一版本未发布所选语言', 404);
-  const { number, revision, publishedAt, title, locales, hall, digest } = snapshot;
+  const { number, revision, publishedAt, title, locales, hall, digest, access, route } = snapshot;
   return {
     number, revision, publishedAt, title, locales, hall, digest, locale,
+    access: access ?? null,
+    route: route ?? null,
     pieces: snapshot.pieces.map(({ sign, ...item }) => ({ ...item, sign: sign[locale] })),
   };
 }

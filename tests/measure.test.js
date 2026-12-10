@@ -6,25 +6,33 @@ import { join } from 'node:path';
 import { build } from '../measure/bundles.js';
 import { aggregateLayout, compareReports, scriptExecution, stageResources } from '../measure/metrics.js';
 
-test('真实构建把按需模块登记到内容指纹产物，单包只提供一个入口', async t => {
+test('真实构建把按需模块登记到内容指纹产物，单包只提供一个工作台入口和独立导览入口', async t => {
   const folder = await mkdtemp(join(tmpdir(), 'weave-build-test-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
   const split = await build('split', join(folder, 'split'));
   const single = await build('single', join(folder, 'single'));
-  const found = split.assets.find(asset => asset.entry);
-  const fallback = single.assets[0];
-  assert.equal(single.assets.length, 1);
-  assert.equal(found.dynamicImports.length, 5);
+  const found = split.assets.find(asset => asset.entry && asset.path.includes('entrance-'));
+  const fallback = single.assets.find(asset => asset.entry && asset.path.includes('entrance-'));
+  const guide = split.assets.find(asset => asset.entry && asset.path.includes('guide-entry-'));
+  const guideView = split.assets.find(asset => !asset.entry && asset.path.match(/\/chunks\/guide-[a-f0-9]+\.js$/));
+  assert.ok(guide);
+  assert.ok(guideView);
+  assert.equal(single.assets.filter(asset => asset.entry).length, 2);
+  assert.equal(found.dynamicImports.length, 6);
   assert.equal(fallback.dynamicImports.length, 0);
   assert.ok(found.bytes < fallback.bytes);
   assert.ok(found.brotliBytes < fallback.brotliBytes);
   assert.match(found.path, /^\/chunks\/entrance-[a-f0-9]+\.js$/);
+  assert.match(guide.path, /^\/chunks\/guide-entry-[a-f0-9]+\.js$/);
+  assert.ok(guide.bytes < 9000, '窄屏导览入口应保持精简，实际 ' + guide.bytes);
   assert.ok(!found.modules.includes('raster.js'));
   assert.ok(fallback.modules.includes('raster.js'));
   const verified = await readFile(join(folder, 'split', 'manifest.json'), 'utf8');
   assert.deepEqual(JSON.parse(verified), split);
   const html = await readFile(join(folder, 'split', 'index.html'), 'utf8');
   assert.ok(html.includes(found.path));
+  const guideHtml = await readFile(join(folder, 'split', 'guide.html'), 'utf8');
+  assert.ok(guideHtml.includes(guide.path));
   for (const asset of split.assets) {
     const content = await readFile(join(folder, 'split', asset.path));
     assert.equal(content.length, asset.bytes);

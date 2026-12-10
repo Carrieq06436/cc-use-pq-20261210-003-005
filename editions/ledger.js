@@ -2,7 +2,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { edit, initialDraft, inspect, locales, requireValue, text, validatePlace } from '../floor/plan.js';
+import { normalizeAccess } from '../floor/access.js';
 import { certify, checksum, freezeEdition, publicEdition, receipt } from './pages.js';
+import { guideFor, tactileDetail } from './guide.js';
 
 const schema = `
 CREATE TABLE IF NOT EXISTS draft (
@@ -39,6 +41,7 @@ function persistedDraft(body) {
       requireValue(!ids.has(item.id), 'duplicate', '草案中存在重复展件');
       ids.add(item.id);
     }
+    normalizeAccess(draft.access);
     return draft;
   } catch (error) {
     throw new Error('草案完整性检查失败：' + error.message, { cause: error });
@@ -151,6 +154,8 @@ export function openLedger(path, clock = () => new Date()) {
     save, publish,
     editions: () => listing.all().map(row => receipt(persistedEdition(row))),
     visit: (number, locale) => publicEdition(read(number), locale),
+    guide: (number, locale) => guideFor(publicEdition(read(number), locale)),
+    tactile: (number, id, locale) => tactileDetail(publicEdition(read(number), locale), id),
     close: () => db.close(),
   };
 }
